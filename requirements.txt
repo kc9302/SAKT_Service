@@ -1,0 +1,19 @@
+# Core Web Framework
+fastapi>=0.104.0
+uvicorn>=0.24.0
+pydantic>=2.8.0
+
+# Deep Learning
+torch==2.4.1
+torchmetrics==1.4.1
+
+# Data Processing
+numpy>=1.24.0
+pandas>=2.1.0
+polars==1.6.0
+
+# Testing
+pytest>=7.4.0
+
+# Configuration
+configparser; python_version < '3.0'

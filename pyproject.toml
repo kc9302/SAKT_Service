@@ -1,0 +1,38 @@
+[project]
+name = "sakt_service"
+version = "0.0.1"
+description = "SAKT model training, knowledge distillation, and serving"
+authors = [{name = "author"}]
+requires-python = ">=3.8"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    # Core Web Framework
+    "fastapi>=0.104.0",
+    "uvicorn>=0.24.0",
+    "pydantic>=2.8.0",
+    
+    # Deep Learning
+    "torch==2.4.1",
+    "torchmetrics==1.4.1",
+    
+    # Data Processing
+    "numpy>=1.24.0",
+    "pandas>=2.1.0",
+    "polars==1.6.0",
+    
+    # Testing
+    "pytest>=7.4.0",
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["sakt_core", "api", "config"]
+namespaces = false
