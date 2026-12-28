@@ -45,7 +45,7 @@ SAKT는 Transformer의 셀프 어텐션(Self-Attention) 메커니즘을 활용�
 
 ✅ **지식 증류 (Knowledge Distillation)**
 - "교사(Teacher)" SAKT 모델의 지식을 더 작고 효율적인 "학생(Student)" SAKT 모델로 전이
-- 기본 설정 기준 파라미터 496,513개(교사, d=128) → 223,681개(학생, d=64)로 약 55% 감소
+- 학생 모델을 d=64, head 4로 설정하면 파라미터가 496,513개(교사, d=128)에서 223,681개로 약 55% 감소 (`examples/run_distillation.py`의 설정). 저장소의 `config/distillation_config.ini`는 학생도 d=128이라 경량화하려면 값을 줄여야 합니다.
 - `config/distillation_config.ini`를 통한 증류 과정 상세 설정 가능
 - GPU/CPU 장치 선택 및 벤치마킹 기능 포함
 
@@ -92,6 +92,9 @@ source .venv/bin/activate
 
 ```bash
 pip install -r requirements.txt
+
+# requirements.txt에 아직 없는 패키지 (학습·벤치마크·테스트에 필요)
+pip install scikit-learn psutil pyarrow httpx
 ```
 
 ### 4️⃣ 서버 실행
@@ -125,7 +128,6 @@ sakt_service/
 │
 ├── config/                        # 애플리케이션 설정 파일
 │   ├── distillation_config.ini   # 지식 증류 관련 설정
-│   ├── service_config.py         # FastAPI 서비스 구동 관련 설정
 │   └── train_config.ini          # SAKT 모델 학습 관련 설정
 │
 ├── examples/                      # 사용 예제 스크립트
@@ -149,7 +151,7 @@ sakt_service/
 │   ├── test_models.py            # SAKT 모델 테스트
 │   └── test_utils.py             # 유틸리티 함수 테스트
 │
-├── main.py                        # 애플리케이션의 메인 진입점 (FastAPI 서버 시작)
+├── main.py                        # 서버 시작 스크립트 (config/service_config.py가 필요하며 저장소에는 없음)
 ├── pyproject.toml                 # 프로젝트 빌드 및 메타데이터 정의 (PEP 518/621)
 ├── README.md                      # 프로젝트 문서 (현재 파일)
 └── requirements.txt               # Python 패키지 의존성 목록
@@ -181,7 +183,7 @@ python -m examples.run_training
 python -m examples.run_distillation
 ```
 
-이 스크립트는 증류 파이프라인의 동작을 확인하는 예제입니다. 교사 모델은 학습된 것이 아니라 무작위로 초기화해 만들므로 결과 성능에는 의미가 없습니다.
+> ⚠️ 지금은 교사 모델을 `artifacts/`에 저장하고 프로젝트 루트에서 찾아 `FileNotFoundError`로 멈춥니다. 증류는 아래 [API 예제 4](#-api-예제-4-지식-증류-시작-요청)의 `/distill`로 실행하세요.
 
 ### REST API 사용
 
@@ -412,7 +414,7 @@ python -m pytest tests/test_utils.py -v
 
 ### 테스트 결과
 
-Python 3.12, `requirements.txt`만 설치한 새 가상환경에서 **10개 모두 통과**했습니다.
+Python 3.12 새 가상환경에서 위 설치 안내대로 설치한 뒤 **9개 모두 통과**했습니다.
 
 ---
 

@@ -67,12 +67,7 @@ def run_distillation_example():
             f.write("[4,5,6],[1,0,1]\n")
 
     print("Running distillation example...")
-    kd = Knowledge_Distillation(
-        config_path=config_path,
-        dataset_class=Test,
-        save_dir=artifacts_dir,
-        teacher_checkpoint="teacher_model.pth",
-    )
+    kd = Knowledge_Distillation(config_path=config_path, dataset_class=Test, save_dir=artifacts_dir)
     kd.train()
     print("Distillation example finished.")
 

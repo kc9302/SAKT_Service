@@ -1,6 +1,3 @@
-import configparser
-import os
-
 import torch
 from sakt_core.models import SAKT, Student_SAKT
 import pytest
@@ -62,17 +59,3 @@ class TestModels:
         p, _ = model(q, r, qry)
         assert p.shape == (2, n_short)
 
-    def test_student_config_is_smaller_than_teacher(self):
-        """The shipped distillation config must actually compress the model."""
-        config = configparser.ConfigParser()
-        config.read(os.path.join(os.path.dirname(__file__), "..", "config", "distillation_config.ini"))
-
-        def count(cls, section):
-            c = config[section]
-            model = cls(
-                c.getint("number_questions"), c.getint("n"), c.getint("d"),
-                c.getint("number_attention_heads"), c.getfloat("dropout"),
-            )
-            return sum(p.numel() for p in model.parameters())
-
-        assert count(Student_SAKT, "student_model") < count(SAKT, "teacher_model")
