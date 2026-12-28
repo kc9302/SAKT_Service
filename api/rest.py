@@ -71,8 +71,8 @@ try:
         }
         config["student_model"] = {
             "n": "100",
-            "d": "128",
-            "number_attention_heads": "8",
+            "d": "64",
+            "number_attention_heads": "4",
             "dropout": "0.1",
             "number_questions": "1000"
         }
