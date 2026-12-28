@@ -1,6 +1,6 @@
 # SAKT Service (Self-Attentive Knowledge Tracing)
 
-자기회귀 지식 추적(SAKT) 모델 학습, 지식 증류, 그리고 모델 서빙을 위한 통합 서비스 패키지입니다.
+셀프 어텐션 기반 지식 추적(SAKT) 모델 학습, 지식 증류, 그리고 모델 서빙을 위한 통합 서비스 패키지입니다.
 
 ## 📋 목차
 
@@ -13,6 +13,7 @@
 - [테스트](#테스트)
 - [기술 스택](#기술-스택)
 - [핵심 개념](#핵심-개념)
+- [알려진 한계](#알려진-한계)
 - [로깅 및 모니터링](#로깅-및-모니터링)
 - [라이선스](#라이선스)
 - [문의](#문의)
@@ -25,11 +26,11 @@ SAKT(Self-Attentive Knowledge Tracing)는 학생의 학습 이력을 기반으�
 
 ### SAKT 모델의 작동 원리
 
-SAKT는 Transformer의 자기회귀(Self-Attention) 메커니즘을 활용하여 학생의 과거 상호작용(정답/오답, 문항 ID)에서 패턴을 학습하고, 이를 통해 다음 문항에 대한 예측을 수행합니다.
+SAKT는 Transformer의 셀프 어텐션(Self-Attention) 메커니즘을 활용하여 학생의 과거 상호작용(정답/오답, 문항 ID)에서 패턴을 학습하고, 이를 통해 다음 문항에 대한 예측을 수행합니다.
 
 - **문항(Question)**: 학생에게 제시된 문제의 고유 ID.
 - **응답(Response)**: 학생이 문항에 대해 정답(1) 또는 오답(0)을 선택했는지 여부.
-- **자기회귀 메커니즘**: 과거의 모든 상호작용 데이터를 참고하여 현재 시점의 지식 상태를 추적하고 예측에 반영합니다.
+- **셀프 어텐션 메커니즘**: 과거의 모든 상호작용 데이터를 참고하여 현재 시점의 지식 상태를 추적하고 예측에 반영합니다.
 
 ---
 
@@ -44,7 +45,7 @@ SAKT는 Transformer의 자기회귀(Self-Attention) 메커니즘을 활용하여
 
 ✅ **지식 증류 (Knowledge Distillation)**
 - "교사(Teacher)" SAKT 모델의 지식을 더 작고 효율적인 "학생(Student)" SAKT 모델로 전이
-- 모델 경량화를 통해 추론 속도를 향상시키고 배포 용이성 증대
+- 학생 모델을 d=64, head 4로 설정하면 파라미터가 496,513개(교사, d=128)에서 223,681개로 약 55% 감소 (`examples/run_distillation.py`의 설정). 저장소의 `config/distillation_config.ini`는 학생도 d=128이라 경량화하려면 값을 줄여야 합니다.
 - `config/distillation_config.ini`를 통한 증류 과정 상세 설정 가능
 - GPU/CPU 장치 선택 및 벤치마킹 기능 포함
 
@@ -67,7 +68,7 @@ SAKT는 Transformer의 자기회귀(Self-Attention) 메커니즘을 활용하여
 
 ### 1️⃣ 사전 요구사항
 
-- Python 3.8+
+- Python 3.9 ~ 3.12 (고정된 `torch==2.4.1`이 3.13을 지원하지 않음)
 - pip (Python 패키지 관리자)
 
 ### 2️⃣ 환경 설정
@@ -91,9 +92,18 @@ source .venv/bin/activate
 
 ```bash
 pip install -r requirements.txt
+
+# requirements.txt에 아직 없는 패키지 (학습·벤치마크·테스트에 필요)
+pip install scikit-learn psutil pyarrow httpx
 ```
 
 ### 4️⃣ 서버 실행
+
+> 처음 한 번은 학습 예제를 먼저 실행해야 합니다. 서버가 시작할 때 `artifacts/`의 설정과 문항 목록을 읽습니다.
+>
+> ```bash
+> python -m examples.run_training
+> ```
 
 FastAPI 애플리케이션을 시작합니다. 개발 중에는 자동 재로드 모드를 사용하는 것이 편리합니다.
 
@@ -114,12 +124,10 @@ uvicorn api.rest:app --reload --host 0.0.0.0 --port 8000
 ```
 sakt_service/
 ├── api/                           # FastAPI REST API 정의
-│   ├── __init__.py                # API 초기화
 │   └── rest.py                    # API 엔드포인트 및 요청 처리 로직
 │
 ├── config/                        # 애플리케이션 설정 파일
 │   ├── distillation_config.ini   # 지식 증류 관련 설정
-│   ├── service_config.py         # FastAPI 서비스 구동 관련 설정
 │   └── train_config.ini          # SAKT 모델 학습 관련 설정
 │
 ├── examples/                      # 사용 예제 스크립트
@@ -132,19 +140,18 @@ sakt_service/
 │   ├── data_loader.py            # AIHUB 및 테스트 데이터 로더 정의
 │   ├── data_utils.py             # 데이터 전처리 및 유틸리티 함수 (예: match_sequence_length)
 │   ├── distillation.py           # 지식 증류 파이프라인 구현
-│   ├── models.py                 # SAKT, ONLY_SAKT, Student SAKT 모델 정의
+│   ├── models.py                 # SAKT, SAKTModel, Student_SAKT 모델 정의
 │   ├── model_service.py          # 모델 예측 서비스 로직 (ModelRunner 포함)
-│   ├── sakt_model_definition.py  # SAKT 모델 구조 정의
 │   ├── train.py                  # SAKT 모델 학습 파이프라인 구현
 │   └── utils.py                  # 기타 공통 유틸리티 함수 (예: collate_fn_train, collate_fn_distillation)
 │
-├── tests/                         # 단위 테스트 코드 (개발 중)
+├── tests/                         # 단위 테스트 코드
 │   ├── __init__.py
 │   ├── test_api.py               # API 엔드포인트 테스트
 │   ├── test_models.py            # SAKT 모델 테스트
 │   └── test_utils.py             # 유틸리티 함수 테스트
 │
-├── main.py                        # 애플리케이션의 메인 진입점 (FastAPI 서버 시작)
+├── main.py                        # 서버 시작 스크립트 (config/service_config.py가 필요하며 저장소에는 없음)
 ├── pyproject.toml                 # 프로젝트 빌드 및 메타데이터 정의 (PEP 518/621)
 ├── README.md                      # 프로젝트 문서 (현재 파일)
 └── requirements.txt               # Python 패키지 의존성 목록
@@ -163,7 +170,7 @@ sakt_service/
 `examples/run_training.py` 스크립트를 실행하여 SAKT 모델 학습을 시작합니다.
 
 ```bash
-python examples/run_training.py
+python -m examples.run_training
 ```
 
 이 스크립트는 `config/train_config.ini` 파일의 설정을 사용하고, `dataset/ai_hub_sample.csv` 데이터셋을 활용합니다. 학습된 모델 체크포인트는 `sakt_model.pth`로 저장됩니다.
@@ -173,10 +180,10 @@ python examples/run_training.py
 `examples/run_distillation.py` 스크립트를 실행하여 지식 증류 과정을 시작합니다.
 
 ```bash
-python examples/run_distillation.py
+python -m examples.run_distillation
 ```
 
-이 스크립트는 `config/distillation_config.ini`의 설정을 기반으로 미리 학습된 교사 모델(`teacher_model.pth`)을 사용하여 학생 모델을 훈련합니다. 증류된 학생 모델은 `student_model.pth`로 저장됩니다.
+> ⚠️ 지금은 교사 모델을 `artifacts/`에 저장하고 프로젝트 루트에서 찾아 `FileNotFoundError`로 멈춥니다. 증류는 아래 [API 예제 4](#-api-예제-4-지식-증류-시작-요청)의 `/distill`로 실행하세요.
 
 ### REST API 사용
 
@@ -215,7 +222,7 @@ curl -X POST "http://localhost:8000/predict_scores" \
   }'
 ```
 
-**응답:**
+**응답 (형식 예시, 값은 학습 결과에 따라 다름):**
 ```json
 {
   "prediction_scores": {
@@ -322,7 +329,7 @@ POST /predict_scores
 }
 ```
 
-**응답:**
+**응답 (형식 예시, 값은 학습 결과에 따라 다름):**
 ```json
 {
   "prediction_scores": {
@@ -402,28 +409,12 @@ python -m pytest tests/ -v
 # 특정 테스트 파일만 실행
 python -m pytest tests/test_api.py -v
 python -m pytest tests/test_models.py -v
-python -m pytest tests/test_model_service_api.py -v
+python -m pytest tests/test_utils.py -v
 ```
 
-### 테스트 결과 (예시)
+### 테스트 결과
 
-```
-==================================== test session starts ====================================
-platform win32 -- Python 3.12.10, pytest-9.0.2, pluggy-1.6.0
-rootdir: D:\new_way\sakt_service
-configfile: pyproject.toml
-plugins: anyio-4.12.0, langsmith-0.4.52, cov-7.0.0
-collected 9 items
-
-tests\test_api.py ....
-                                                                 [ 44%]
-tests\test_models.py ....
-                                                               [ 88%]
-tests\test_utils.py .
-                                                                  [100%]
-
-=============================== 9 passed, 8 warnings in 2.95s ===============================
-```
+Python 3.12 새 가상환경에서 위 설치 안내대로 설치한 뒤 **9개 모두 통과**했습니다.
 
 ---
 
@@ -431,7 +422,7 @@ tests\test_utils.py .
 
 | 영역 | 기술 | 설명 |
 |------|------|------|
-| **언어** | Python 3.8+ | 강력하고 유연한 프로그래밍 언어 |
+| **언어** | Python 3.9 ~ 3.12 | 강력하고 유연한 프로그래밍 언어 |
 | **딥러닝 프레임워크** | PyTorch 2.4.1 | 효율적인 SAKT 모델 학습 및 개발 |
 | **웹 프레임워크** | FastAPI | 높은 성능과 쉬운 API 개발을 위한 최신 웹 프레임워크 |
 | **ASGI 서버** | Uvicorn | FastAPI 애플리케이션을 위한 비동기 웹 서버 |
@@ -448,7 +439,7 @@ tests\test_utils.py .
 
 SAKT는 학생의 과거 학습 데이터를 시퀀스 형태로 입력받아, 어텐션 메커니즘을 통해 각 과거 상호작용의 중요도를 동적으로 파악합니다. 이를 통해 학생의 현재 지식 상태를 추적하고 다음 문항에 대한 응답을 예측하는 데 특화되어 있습니다.
 
-- **자기회귀(Self-Attention)**: 학생의 학습 이력 내에서 각 상호작용 간의 관계를 학습하여 중요한 정보를 포착합니다.
+- **셀프 어텐션(Self-Attention)**: 학생의 학습 이력 내에서 각 상호작용 간의 관계를 학습하여 중요한 정보를 포착합니다.
 - **문항 임베딩(Item Embedding)**: 각 문항의 고유한 특성을 저차원 벡터로 표현합니다.
 - **응답 임베딩(Response Embedding)**: 학생의 정답/오답 여부를 임베딩하여 지식 상태 변화에 기여합니다.
 
@@ -462,6 +453,14 @@ SAKT는 학생의 과거 학습 데이터를 시퀀스 형태로 입력받아, �
 
 ---
 
+## 알려진 한계
+
+- 저장소의 데이터는 동작 확인용 샘플(몇 줄)입니다. 예측 성능과 증류 전후 성능(AUC), 추론 속도는 이 저장소에서 측정하지 않았습니다.
+- API 서버는 시작할 때 `artifacts/teacher_model.pth`를 무작위 초기화한 모델로 덮어씁니다. 학습한 교사 모델은 다른 이름으로 보관하고 `/distill`의 `teacher_model`로 지정하세요.
+- `config/train_config.ini`의 값은 테스트용 최소 설정입니다. 실제 학습 전에 배치 크기, 에폭, 시퀀스 길이를 바꾸세요.
+
+---
+
 ## 로깅 및 모니터링
 
 `sakt_core/utils.py`의 `set_logging` 함수를 통해 애플리케이션 로깅이 설정됩니다. 모든 로그는 `logs/` 디렉토리에 저장됩니다.
@@ -469,7 +468,7 @@ SAKT는 학생의 과거 학습 데이터를 시퀀스 형태로 입력받아, �
 ### 로그 파일 경로 및 설정
 
 - **로그 파일**: `logs/` 디렉토리에 `[모델명]_[데이터셋명]_log_[날짜시간].log` 형식으로 저장됩니다.
-- **로그 레벨**: `DEBUG`, `INFO`, `WARNING`, `ERROR` 등을 설정할 수 있습니다. `config/service_config.py`에서 `LOG_LEVEL` 환경 변수를 통해 제어 가능합니다.
+- **로그 레벨**: `DEBUG`로 고정되어 있습니다. 바꾸려면 `set_logging`을 수정하세요.
 
 ### 로그 파일 확인 예시
 
